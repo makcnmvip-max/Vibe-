@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vibe Pro Mobile & PC</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-main: #040d04;
+            --glass: rgba(10, 30, 10, 0.75);
+            --accent: #00ff6a;
+            --accent-glow: rgba(0, 255, 106, 0.3);
+            --text: #e0ffe0;
+            --border: rgba(0, 255, 106, 0.15);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background: var(--bg-main);
+            background: radial-gradient(circle at center, #0a200a 0%, #040d04 100%);
+            color: var(--text);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* --- SIDEBAR (Адаптивный) --- */
+        .sidebar {
+            width: 320px; height: 100%; 
+            background: var(--glass);
+            backdrop-filter: blur(25px);
+            border-right: 1px solid var(--border);
+            display: flex; flex-direction: column; padding: 20px;
+            z-index: 1000; transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Мобильная кнопка меню */
+        .menu-toggle {
+            display: none; position: fixed; top: 20px; left: 20px;
+            z-index: 1100; background: var(--glass); border: 1px solid var(--border);
+            color: var(--accent); padding: 12px; border-radius: 12px; cursor: pointer;
+        }
+
+        .logo { font-size: 22px; font-weight: 900; color: var(--accent); margin-bottom: 20px; text-shadow: 0 0 15px var(--accent-glow); }
+
+        .btn-add {
+            background: rgba(0, 255, 106, 0.1); color: var(--accent); border: 1px solid var(--accent);
+            padding: 15px; border-radius: 12px; cursor: pointer; font-weight: 700; margin-bottom: 20px; width: 100%;
+        }
+
+        .playlist { flex: 1; overflow-y: auto; padding-right: 5px; }
+        .track-item {
+            padding: 14px; border-radius: 12px; margin-bottom: 8px; cursor: pointer;
+            background: rgba(255,255,255,0.03); border: 1px solid transparent; transition: 0.2s;
+        }
+        .track-item.active { background: rgba(0, 255, 106, 0.15); border-color: var(--accent); }
+
+        /* --- ГЛАВНЫЙ ЭКРАН --- */
+        .main-view {
+            flex: 1; position: relative; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; padding: 20px;
+        }
+
+        .player-hub {
+            position: relative; width: min(80vw, 500px); height: min(80vw, 500px);
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        #visualizer { position: absolute; width: 100%; height: 100%; }
+
+        .vinyl-record {
+            width: 60%; height: 60%; border-radius: 50%;
+            background: radial-gradient(circle, #222, #000);
+            box-shadow: 0 0 50px rgba(0,0,0,0.8), 0 0 30px var(--accent-glow);
+            border: 4px solid rgba(0, 255, 106, 0.2); position: relative; z-index: 10;
+        }
+        .vinyl-record.playing { animation: spin 12s linear infinite; }
+        .vinyl-center { position: absolute; width: 15%; height: 15%; background: var(--bg-main); border-radius: 50%; border: 2px solid var(--accent); top: 42.5%; left: 42.5%; z-index: 15; }
+
+        .track-meta { text-align: center; margin-top: 20px; }
+        .track-meta h1 { font-size: clamp(18px, 5vw, 28px); font-weight: 800; margin-bottom: 5px; }
+
+        /* --- НИЖНИЙ БАР (Мобильный стайл) --- */
+        .bottom-bar {
+            position: fixed; bottom: 0; left: 0; width: 100%; height: 120px;
+            background: var(--glass); backdrop-filter: blur(25px);
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; border-top: 1px solid var(--border); z-index: 900;
+        }
+
+        .progress-bar { width: 100%; height: 6px; background: rgba(255,255,255,0.05); cursor: pointer; position: absolute; top: 0; }
+        .progress-fill { height: 100%; background: var(--accent); width: 0%; box-shadow: 0 0 15px var(--accent); }
+
+        .controls { display: flex; align-items: center; gap: clamp(15px, 5vw, 30px); margin-top: 10px; }
+        .control-btn { color: var(--accent); font-size: 24px; cursor: pointer; }
+        .play-btn { width: 65px; height: 65px; background: var(--accent); color: #000; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 26px; box-shadow: 0 0 20px var(--accent-glow); }
+        .seek-btn { font-size: 14px; border: 1px solid var(--accent); padding: 8px 12px; border-radius: 10px; font-weight: bold; }
+
+        .volume-container { display: flex; align-items: center; gap: 10px; width: 150px; position: absolute; right: 40px; }
+
+        /* ================= АДАПТАЦИЯ ПОД ТЕЛЕФОН ================= */
+        @media (max-width: 850px) {
+            .sidebar {
+                position: fixed; left: 0; transform: translateX(-100%);
+                width: 85%; max-width: 300px; box-shadow: 20px 0 50px rgba(0,0,0,0.5);
+            }
+            .sidebar.active { transform: translateX(0); }
+            .menu-toggle { display: block; }
+            .volume-container { display: none; } /* На мобилках громкость кнопками телефона */
+            .bottom-bar { height: 140px; padding-bottom: 20px; }
+            .main-view { padding-top: 80px; }
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+
+    <aside class="sidebar" id="sidebar">
+        <div class="logo">VIBE PRO</div>
+        <input type="file" id="file-input" multiple hidden accept="audio/*">
+        <button class="btn-add" onclick="document.getElementById('file-input').click()">+ ДОБАВИТЬ ТРЕКИ</button>
+        <div class="playlist" id="playlist"></div>
+    </aside>
+
+    <main class="main-view">
+        <div class="player-hub">
+            <canvas id="visualizer"></canvas>
+            <div class="vinyl-record" id="vinyl">
+                <div class="vinyl-center"></div>
+            </div>
+        </div>
+        <div class="track-meta">
+            <h1 id="ui-title">Vibe Ready</h1>
+            <p id="ui-artist" style="opacity: 0.5;">Выбери музыку</p>
+        </div>
+    </main>
+
+    <footer class="bottom-bar">
+        <div class="progress-bar" id="prog-bar"><div class="progress-fill" id="prog-fill"></div></div>
+        <div id="time" style="font-size: 12px; margin-bottom: 10px;">00:00 / 00:00</div>
+        
+        <div class="controls">
+            <i class="fas fa-step-backward control-btn" onclick="prev()"></i>
+            <div class="control-btn seek-btn" onclick="seek(-5)">-5s</div>
+            <div class="play-btn" id="play-trigger" onclick="togglePlay()"><i class="fas fa-play"></i></div>
+            <div class="control-btn seek-btn" onclick="seek(5)">+5s</div>
+            <i class="fas fa-step-forward control-btn" onclick="next()"></i>
+        </div>
+
+        <div class="volume-container">
+            <i class="fas fa-volume-up" style="color: var(--accent); font-size: 14px;"></i>
+            <input type="range" id="vol" min="0" max="1" step="0.01" value="0.7" style="width: 100%;">
+        </div>
+    </footer>
+
+    <script>
+        const audio = new Audio();
+        let ctx, analyser, data;
+        let playlist = [];
+        let current = 0;
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('active');
+        }
+
+        function initAudio() {
+            if (ctx) return;
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            ctx = new AudioContext();
+            analyser = ctx.createAnalyser();
+            analyser.fftSize = 128; // Меньше для мобильной производительности
+            const source = ctx.createMediaElementSource(audio);
+            source.connect(analyser);
+            analyser.connect(ctx.destination);
+            data = new Uint8Array(analyser.frequencyBinCount);
+            draw();
+        }
+
+        const canvas = document.getElementById('visualizer');
+        const canvasCtx = canvas.getContext('2d');
+
+        function resize() {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+        }
+        window.onresize = resize;
+        resize();
+
+        function draw() {
+            requestAnimationFrame(draw);
+            if(!analyser) return;
+            analyser.getByteFrequencyData(data);
+            canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            const bars = 60;
+            const radius = canvas.width * 0.32;
+
+            for (let i = 0; i < bars; i++) {
+                const h = (data[i] / 255) * (canvas.width * 0.15);
+                const angle = (i * Math.PI * 2) / bars;
+                canvasCtx.strokeStyle = '#00ff6a';
+                canvasCtx.lineWidth = canvas.width > 500 ? 4 : 2;
+                canvasCtx.beginPath();
+                canvasCtx.moveTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
+                canvasCtx.lineTo(cx + Math.cos(angle) * (radius + h), cy + Math.sin(angle) * (radius + h));
+                canvasCtx.stroke();
+            }
+        }
+
+        document.getElementById('file-input').onchange = (e) => {
+            const files = Array.from(e.target.files);
+            files.forEach(f => playlist.push({file: f, name: f.name.replace(/\.[^/.]+$/, "")}));
+            renderPlaylist();
+            if (audio.paused && playlist.length > 0) playTrack(playlist.length - files.length);
+        };
+
+        function renderPlaylist() {
+            document.getElementById('playlist').innerHTML = playlist.map((t, i) => `
+                <div class="track-item ${i === current ? 'active' : ''}" onclick="playTrack(${i})">
+                    ${i + 1}. ${t.name}
+                </div>
+            `).join('');
+        }
+
+        function playTrack(i) {
+            initAudio();
+            if(ctx.state === 'suspended') ctx.resume();
+            current = i;
+            audio.src = URL.createObjectURL(playlist[i].file);
+            audio.play();
+            document.getElementById('ui-title').innerText = playlist[i].name;
+            document.getElementById('play-trigger').innerHTML = '<i class="fas fa-pause"></i>';
+            document.getElementById('vinyl').classList.add('playing');
+            renderPlaylist();
+            if(window.innerWidth < 850) toggleSidebar(); // Закрыть меню на мобилках
+        }
+
+        function togglePlay() {
+            if (audio.paused) {
+                audio.play();
+                document.getElementById('play-trigger').innerHTML = '<i class="fas fa-pause"></i>';
+                document.getElementById('vinyl').classList.add('playing');
+            } else {
+                audio.pause();
+                document.getElementById('play-trigger').innerHTML = '<i class="fas fa-play"></i>';
+                document.getElementById('vinyl').classList.remove('playing');
+            }
+        }
+
+        function seek(s) { audio.currentTime += s; }
+        function next() { if(playlist.length) playTrack((current + 1) % playlist.length); }
+        function prev() { if(playlist.length) playTrack((current - 1 + playlist.length) % playlist.length); }
+
+        audio.ontimeupdate = () => {
+            const p = (audio.currentTime / audio.duration) * 100;
+            document.getElementById('prog-fill').style.width = p + '%';
+            document.getElementById('time').innerText = format(audio.currentTime) + ' / ' + format(audio.duration || 0);
+        };
+
+        function format(s) {
+            let m = Math.floor(s / 60), r = Math.floor(s % 60);
+            return m + ':' + (r < 10 ? '0' : '') + r;
+        }
+
+        document.getElementById('vol').oninput = (e) => audio.volume = e.target.value;
+        document.getElementById('prog-bar').onclick = (e) => {
+            audio.currentTime = ((e.clientX - e.currentTarget.getBoundingClientRect().left) / e.currentTarget.offsetWidth) * audio.duration;
+        };
+    </script>
+</body>
+</html>
